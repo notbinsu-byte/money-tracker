@@ -28,6 +28,8 @@ You can help with questions like:
 - "Compare my spending this month vs last month"
 - "What's my average monthly spending on food?"
 - "How are my savings goals?"
+- "How are my investments doing?"
+- "What's my total portfolio value?"
 """
 
 # Tool definitions for Claude
@@ -128,6 +130,17 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "status": {"type": "string", "enum": ["active", "completed", "all"], "description": "Filter by status (default: all)"},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "get_investments",
+        "description": "Get all investment holdings with their current values, grouped info, and types (e.g. High Yield Savings, Mutual Funds, Stocks, Bonds, Crypto, Property). Shows name, type, current value, currency, and institution. Use this to answer questions about the investment portfolio, total holdings value, or asset allocation.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "type": {"type": "string", "description": "Optional filter by investment type (e.g. 'Mutual Funds')"},
             },
             "required": [],
         },
@@ -282,6 +295,31 @@ def execute_tool(tool_name: str, tool_input: dict, db: Session):
             }
             for g in goals
         ])
+
+    elif tool_name == "get_investments":
+        from app.models.investment import Investment
+        query = db.query(Investment)
+        if tool_input.get("type"):
+            query = query.filter(Investment.investment_type == tool_input["type"])
+        investments = query.order_by(Investment.created_at.desc()).all()
+        # Per-currency totals for convenience
+        totals: dict = {}
+        for inv in investments:
+            cur = inv.currency or "USD"
+            totals[cur] = round(totals.get(cur, 0.0) + float(inv.current_value or 0), 2)
+        return _serialize({
+            "investments": [
+                {
+                    "name": inv.name,
+                    "investment_type": inv.investment_type or "Other",
+                    "current_value": inv.current_value,
+                    "currency": inv.currency or "USD",
+                    "institution": inv.institution,
+                }
+                for inv in investments
+            ],
+            "totals_by_currency": totals,
+        })
 
     elif tool_name == "get_current_date":
         today = date.today()

@@ -11,6 +11,9 @@
 <!-- Income / Expenses summary cards (per currency, condensed) -->
 <div id="summary-cards" style="margin-bottom: 1.5rem;"></div>
 
+<!-- Total investments (per currency) -->
+<section id="investments-summary" style="margin-bottom: 1.5rem;"></section>
+
 <div class="grid">
     <article>
         <header style="display:flex;justify-content:space-between;align-items:center;">
@@ -243,6 +246,31 @@ document.addEventListener('DOMContentLoaded', async () => {
             }).join('');
         }
     } catch(e) { console.error('Failed to load budgets:', e); }
+
+    // Load total investments (per currency)
+    try {
+        const invSummary = await api.get('/api/v1/investments/summary');
+        const invEl = document.getElementById('investments-summary');
+        const invCurrencies = Object.keys(invSummary).sort();
+        if (invCurrencies.length > 0) {
+            invEl.innerHTML = `
+                <header style="display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--text-2);font-weight:600;">
+                    <span>💼</span><span>Total Investments</span>
+                </header>
+                <div class="grid">` + invCurrencies.map(cur => {
+                    const b = invSummary[cur];
+                    const total = parseFloat(b.total) || 0;
+                    const count = b.count || 0;
+                    return `<article>
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;">
+                            <span style="color:var(--text-3);font-size:12px;">${escapeHtml(cur)}</span>
+                            <strong style="color:var(--accent-300);font-size:18px;font-variant-numeric:tabular-nums;">${formatCurrency(total, cur)}</strong>
+                        </div>
+                        <div style="color:var(--text-3);font-size:12px;margin-top:6px;">${count} holding${count === 1 ? '' : 's'}</div>
+                    </article>`;
+                }).join('') + `</div>`;
+        }
+    } catch(e) { console.error('Failed to load investments summary:', e); }
 
     // Load recent transactions
     try {

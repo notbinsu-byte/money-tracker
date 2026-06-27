@@ -47,6 +47,12 @@
     <header>Category Breakdown</header>
     <div id="category-table"></div>
 </article>
+
+<article>
+    <header>Investment Allocation</header>
+    <canvas id="report-investments" style="max-height:300px;"></canvas>
+    <p id="report-investments-no-data" style="display:none;text-align:center;color:var(--muted-color);">No investments to show</p>
+</article>
 {% endblock %}
 
 {% block scripts %}
@@ -210,6 +216,50 @@ async function loadReports() {
     } catch(e) {
         notify(e.message, 'error');
         console.error(e);
+    }
+
+    // Investment allocation (doughnut of value by type for the selected/first currency)
+    const INVESTMENT_TYPE_COLORS = {
+        'High Yield Savings': '#4ade80',
+        'Mutual Funds':       '#60a5fa',
+        'Stocks':             '#8862f0',
+        'Bonds':              '#fbbf24',
+        'Crypto':             '#f59e0b',
+        'Property':           '#f87171',
+        'Other':              '#a07dff',
+    };
+    try {
+        const invSummary = await api.get('/api/v1/investments/summary');
+        Object.keys(invSummary).forEach(c => allCurrencies.add(c));
+        const invCurrencies = Object.keys(invSummary);
+        const invCurrency = selectedCurrency && invSummary[selectedCurrency]
+            ? selectedCurrency
+            : (invCurrencies.includes('USD') ? 'USD' : invCurrencies[0]);
+        const canvas = document.getElementById('report-investments');
+        const noData = document.getElementById('report-investments-no-data');
+        if (reportCharts.investments) { reportCharts.investments.destroy(); reportCharts.investments = null; }
+        if (invCurrency && invSummary[invCurrency]) {
+            const byType = invSummary[invCurrency].by_type || {};
+            const invData = Object.keys(byType).map(t => ({
+                category_name: t,
+                category_icon: '',
+                category_color: INVESTMENT_TYPE_COLORS[t] || '#a07dff',
+                total: byType[t],
+            }));
+            if (invData.length > 0) {
+                canvas.style.display = 'block';
+                noData.style.display = 'none';
+                reportCharts.investments = renderPieChart('report-investments', invData, invCurrency);
+            } else {
+                canvas.style.display = 'none';
+                noData.style.display = 'block';
+            }
+        } else {
+            canvas.style.display = 'none';
+            noData.style.display = 'block';
+        }
+    } catch(e) {
+        console.error('Failed to load investment allocation:', e);
     }
 
     // Populate currency dropdown with all discovered currencies

@@ -7,7 +7,7 @@ import os
 
 from app.config import settings
 from app.database import engine, Base, SessionLocal
-from app.models import Category, Transaction, Budget, RecurringTransaction, CurrencyRate, SavingsGoal
+from app.models import Category, Transaction, Budget, RecurringTransaction, CurrencyRate, SavingsGoal, Investment
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -40,7 +40,7 @@ app_dir = os.path.dirname(os.path.abspath(__file__))
 app.mount("/static", StaticFiles(directory=os.path.join(app_dir, "static")), name="static")
 
 # Register API routers
-from app.routers import categories, transactions, budgets, recurring, reports, csv_io, currencies, pages, ai_chat, savings_goals
+from app.routers import categories, transactions, budgets, recurring, reports, csv_io, currencies, pages, ai_chat, savings_goals, investments
 app.include_router(pages.router)
 app.include_router(categories.router)
 app.include_router(transactions.router)
@@ -51,3 +51,4 @@ app.include_router(csv_io.router)
 app.include_router(currencies.router)
 app.include_router(ai_chat.router)
 app.include_router(savings_goals.router)
+app.include_router(investments.router)

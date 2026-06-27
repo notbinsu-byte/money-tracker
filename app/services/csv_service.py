@@ -5,10 +5,14 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy.orm import Session
 from app.models.transaction import Transaction
 from app.models.category import Category
+from app.models.investment import Investment
+from app.schemas.investment import ALLOWED_TYPES
 from app.services.currency_service import get_cached_rate
 from app.config import settings
 
 EXPORT_FIELDS = ["date", "type", "amount", "currency", "description", "category", "notes"]
+
+INVESTMENT_FIELDS = ["name", "investment_type", "current_value", "currency", "institution", "notes"]
 
 def _sanitize_csv_field(value: str) -> str:
     """Prevent CSV injection by escaping formula-triggering characters."""
@@ -133,6 +137,100 @@ def import_transactions(db: Session, rows: list[dict]) -> int:
             notes=row.get("notes", "").strip() or None,
         )
         db.add(t)
+        count += 1
+    try:
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise ValueError(f"Database error during import: {str(e)}")
+    return count
+
+
+# ---------- Investments ----------
+
+def export_investments(db: Session) -> str:
+    """Export investments to CSV string."""
+    investments = db.query(Investment).order_by(Investment.created_at.desc()).all()
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=INVESTMENT_FIELDS)
+    writer.writeheader()
+    for inv in investments:
+        writer.writerow({
+            "name": _sanitize_csv_field(inv.name),
+            "investment_type": _sanitize_csv_field(inv.investment_type or "Other"),
+            "current_value": str(inv.current_value),
+            "currency": inv.currency or "USD",
+            "institution": _sanitize_csv_field(inv.institution or ""),
+            "notes": _sanitize_csv_field(inv.notes or ""),
+        })
+    return output.getvalue()
+
+
+def get_investment_csv_template() -> str:
+    """Return an example CSV template for importing investments."""
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=INVESTMENT_FIELDS)
+    writer.writeheader()
+    writer.writerow({
+        "name": "Vanguard 500 Index",
+        "investment_type": "Mutual Funds",
+        "current_value": "12000.50",
+        "currency": "USD",
+        "institution": "Vanguard",
+        "notes": "Optional notes",
+    })
+    return output.getvalue()
+
+
+def parse_investments_csv(content: str) -> tuple[list[dict], list[str]]:
+    """Parse investment CSV content and return (rows, errors)."""
+    content = content.lstrip("﻿")
+    reader = csv.DictReader(io.StringIO(content))
+    rows = []
+    errors = []
+    for i, row in enumerate(reader, start=2):
+        line_errors = []
+        if not row.get("name", "").strip():
+            line_errors.append(f"Row {i}: missing name")
+        inv_type = row.get("investment_type", "").strip() or "Other"
+        if inv_type not in ALLOWED_TYPES:
+            line_errors.append(
+                f"Row {i}: invalid investment_type '{inv_type}' (allowed: {', '.join(ALLOWED_TYPES)})"
+            )
+        if not row.get("current_value"):
+            line_errors.append(f"Row {i}: missing current_value")
+        else:
+            try:
+                val = Decimal(row["current_value"].strip())
+                if val <= 0:
+                    line_errors.append(f"Row {i}: current_value must be positive")
+            except InvalidOperation:
+                line_errors.append(f"Row {i}: invalid current_value")
+        currency = row.get("currency", "USD").strip().upper() or "USD"
+        if len(currency) != 3 or not currency.isalpha():
+            line_errors.append(f"Row {i}: currency must be a 3-letter code (e.g. USD)")
+
+        if line_errors:
+            errors.extend(line_errors)
+        else:
+            rows.append(row)
+    return rows, errors
+
+
+def import_investments(db: Session, rows: list[dict]) -> int:
+    """Import parsed CSV rows as investments."""
+    count = 0
+    for row in rows:
+        inv_type = row.get("investment_type", "").strip() or "Other"
+        inv = Investment(
+            name=row["name"].strip(),
+            investment_type=inv_type,
+            current_value=Decimal(row["current_value"].strip()),
+            currency=(row.get("currency", "USD").strip().upper() or "USD"),
+            institution=row.get("institution", "").strip() or None,
+            notes=row.get("notes", "").strip() or None,
+        )
+        db.add(inv)
         count += 1
     try:
         db.commit()

@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% set active_page = "investments" %}
+{% block title %}Investments - Money Tracker{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:0.5rem;">
+    <h2 style="margin:0;">Investments</h2>
+    <button onclick="openAddInvestment()">+ New Investment</button>
+</div>
+
+<!-- Portfolio total value, per currency -->
+<section id="portfolio-summary" style="margin-bottom:1rem;"></section>
+
+<div style="margin-bottom:1rem;overflow-x:auto;">
+    <fieldset role="group" style="margin-bottom:0;flex-wrap:wrap;">
+        <button class="filter-btn active" data-type="all" onclick="filterInvestments('all',this)">All</button>
+        <button class="filter-btn outline" data-type="High Yield Savings" onclick="filterInvestments('High Yield Savings',this)">High Yield Savings</button>
+        <button class="filter-btn outline" data-type="Mutual Funds" onclick="filterInvestments('Mutual Funds',this)">Mutual Funds</button>
+        <button class="filter-btn outline" data-type="Stocks" onclick="filterInvestments('Stocks',this)">Stocks</button>
+        <button class="filter-btn outline" data-type="Bonds" onclick="filterInvestments('Bonds',this)">Bonds</button>
+        <button class="filter-btn outline" data-type="Crypto" onclick="filterInvestments('Crypto',this)">Crypto</button>
+        <button class="filter-btn outline" data-type="Property" onclick="filterInvestments('Property',this)">Property</button>
+        <button class="filter-btn outline" data-type="Other" onclick="filterInvestments('Other',this)">Other</button>
+    </fieldset>
+</div>
+
+<div id="investments-list"></div>
+
+<dialog id="investment-modal">
+    <article style="min-width:min(460px,90vw);">
+        <header>
+            <button aria-label="Close" rel="prev" onclick="document.getElementById('investment-modal').close()"></button>
+            <h3 id="investment-modal-title">New Investment</h3>
+        </header>
+        <form onsubmit="saveInvestment(event)">
+            <input type="hidden" id="investment-id">
+            <label>
+                Name
+                <input type="text" id="investment-name" required maxlength="100" placeholder="e.g. Vanguard 500 Index">
+            </label>
+            <div class="grid">
+                <label>
+                    Type
+                    <select id="investment-type" onchange="applyTypeDefaults()">
+                        <option>High Yield Savings</option>
+                        <option>Mutual Funds</option>
+                        <option>Stocks</option>
+                        <option>Bonds</option>
+                        <option>Crypto</option>
+                        <option>Property</option>
+                        <option>Other</option>
+                    </select>
+                </label>
+                <label>
+                    Institution (optional)
+                    <input type="text" id="investment-institution" maxlength="100" placeholder="e.g. BPI, Vanguard">
+                </label>
+            </div>
+            <div class="grid">
+                <label>
+                    Current Value
+                    <input type="number" id="investment-value" step="0.01" min="0.01" required placeholder="0.00">
+                </label>
+                <label>
+                    Currency
+                    <select id="investment-currency">
+                        <option value="USD">USD</option>
+                        <option value="PHP">PHP</option>
+                    </select>
+                </label>
+            </div>
+            <div class="grid">
+                <label>
+                    Icon
+                    <input type="text" id="investment-icon" value="📈" maxlength="50">
+                </label>
+                <label>
+                    Color
+                    <input type="color" id="investment-color" value="#8862f0">
+                </label>
+            </div>
+            <label>
+                Notes (optional)
+                <textarea id="investment-notes" maxlength="500" rows="2" placeholder="Any details worth remembering"></textarea>
+            </label>
+            <button type="submit">Save</button>
+        </form>
+    </article>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentTypeFilter = 'all';
+
+// Default icon + color per investment type (UI can override per-investment).
+const TYPE_DEFAULTS = {
+    'High Yield Savings': { icon: '🏦', color: '#4ade80' },
+    'Mutual Funds':       { icon: '📊', color: '#60a5fa' },
+    'Stocks':             { icon: '📈', color: '#8862f0' },
+    'Bonds':              { icon: '🧾', color: '#fbbf24' },
+    'Crypto':             { icon: '🪙', color: '#f59e0b' },
+    'Property':           { icon: '🏠', color: '#f87171' },
+    'Other':              { icon: '💼', color: '#a07dff' },
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadInvestments();
+});
+
+async function refresh() {
+    await Promise.all([loadInvestments(), loadSummary()]);
+}
+
+async function loadSummary() {
+    try {
+        const summary = await api.get('/api/v1/investments/summary');
+        const el = document.getElementById('portfolio-summary');
+        const currencies = Object.keys(summary).sort();
+        if (currencies.length === 0) { el.innerHTML = ''; return; }
+        el.innerHTML = `<div class="grid">` + currencies.map(cur => {
+            const b = summary[cur];
+            const total = parseFloat(b.total) || 0;
+            const count = b.count || 0;
+            return `<article class="portfolio-card">
+                <div class="portfolio-card-label">${escapeHtml(cur)} portfolio</div>
+                <div class="portfolio-card-value">${formatCurrency(total, cur)}</div>
+                <div class="portfolio-card-meta">${count} holding${count === 1 ? '' : 's'}</div>
+            </article>`;
+        }).join('') + `</div>`;
+    } catch(err) {
+        // Summary is non-critical; surface quietly.
+        console.error('Failed to load portfolio summary:', err);
+    }
+}
+
+async function loadInvestments() {
+    try {
+        const url = currentTypeFilter === 'all'
+            ? '/api/v1/investments'
+            : `/api/v1/investments?type=${encodeURIComponent(currentTypeFilter)}`;
+        const investments = await api.get(url);
+        await loadSummary();
+        const div = document.getElementById('investments-list');
+
+        if (investments.length === 0) {
+            const msg = currentTypeFilter === 'all'
+                ? 'No investments yet. Click "+ New Investment" to add your first holding.'
+                : `No ${currentTypeFilter} investments.`;
+            div.innerHTML = `<article><p style="text-align:center;color:var(--text-3);">${escapeHtml(msg)}</p></article>`;
+            return;
+        }
+
+        div.innerHTML = `<div class="grid investments-grid">` + investments.map(inv => {
+            const value = parseFloat(inv.current_value) || 0;
+            return `<article class="goal-card investment-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.5rem;">
+                    <div style="display:flex;align-items:center;gap:0.6rem;min-width:0;">
+                        <span class="goal-icon" style="background:${escapeHtml(inv.color)};">${escapeHtml(inv.icon)}</span>
+                        <div style="min-width:0;">
+                            <h4 class="investment-name" title="${escapeHtml(inv.name)}">${escapeHtml(inv.name)}</h4>
+                            <span class="type-badge">${escapeHtml(inv.investment_type)}</span>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:0.25rem;flex-shrink:0;">
+                        <button class="outline small-btn" onclick="openEditInvestment(${inv.id})">Edit</button>
+                        <button class="outline small-btn" onclick="deleteInvestment(${inv.id})">Del</button>
+                    </div>
+                </div>
+                <div class="investment-value-row">
+                    <span class="investment-value">${formatCurrency(value, inv.currency)}</span>
+                    <span class="investment-currency">${escapeHtml(inv.currency)}</span>
+                </div>
+                ${inv.institution ? `<div class="investment-institution">🏛️ ${escapeHtml(inv.institution)}</div>` : ''}
+                ${inv.notes ? `<div class="investment-notes">${escapeHtml(inv.notes)}</div>` : ''}
+            </article>`;
+        }).join('') + `</div>`;
+    } catch(err) {
+        notify(err.message || 'Failed to load investments', 'error');
+    }
+}
+
+function filterInvestments(type, btn) {
+    currentTypeFilter = type;
+    document.querySelectorAll('.filter-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.classList.toggle('outline', b !== btn);
+    });
+    loadInvestments();
+}
+
+function applyTypeDefaults() {
+    const type = document.getElementById('investment-type').value;
+    const def = TYPE_DEFAULTS[type];
+    if (def) {
+        document.getElementById('investment-icon').value = def.icon;
+        document.getElementById('investment-color').value = def.color;
+    }
+}
+
+function openAddInvestment() {
+    document.getElementById('investment-modal-title').textContent = 'New Investment';
+    document.getElementById('investment-id').value = '';
+    document.getElementById('investment-name').value = '';
+    document.getElementById('investment-type').value = 'High Yield Savings';
+    document.getElementById('investment-institution').value = '';
+    document.getElementById('investment-value').value = '';
+    document.getElementById('investment-currency').value = 'USD';
+    document.getElementById('investment-notes').value = '';
+    applyTypeDefaults();
+    document.getElementById('investment-modal').showModal();
+}
+
+async function openEditInvestment(id) {
+    try {
+        const inv = await api.get(`/api/v1/investments/${id}`);
+        document.getElementById('investment-modal-title').textContent = 'Edit Investment';
+        document.getElementById('investment-id').value = inv.id;
+        document.getElementById('investment-name').value = inv.name;
+        document.getElementById('investment-type').value = inv.investment_type;
+        document.getElementById('investment-institution').value = inv.institution || '';
+        document.getElementById('investment-value').value = parseFloat(inv.current_value);
+        document.getElementById('investment-currency').value = inv.currency;
+        document.getElementById('investment-icon').value = inv.icon;
+        document.getElementById('investment-color').value = inv.color;
+        document.getElementById('investment-notes').value = inv.notes || '';
+        document.getElementById('investment-modal').showModal();
+    } catch(err) {
+        notify(err.message || 'Failed to load investment', 'error');
+    }
+}
+
+async function saveInvestment(e) {
+    e.preventDefault();
+    const id = document.getElementById('investment-id').value;
+    const data = {
+        name: document.getElementById('investment-name').value.trim(),
+        investment_type: document.getElementById('investment-type').value,
+        current_value: parseFloat(document.getElementById('investment-value').value),
+        currency: document.getElementById('investment-currency').value.toUpperCase(),
+        institution: document.getElementById('investment-institution').value.trim() || null,
+        icon: document.getElementById('investment-icon').value || '📈',
+        color: document.getElementById('investment-color').value || '#8862f0',
+        notes: document.getElementById('investment-notes').value.trim() || null,
+    };
+    try {
+        if (id) {
+            await api.put(`/api/v1/investments/${id}`, data);
+            notify('Investment updated', 'success');
+        } else {
+            await api.post('/api/v1/investments', data);
+            notify('Investment added', 'success');
+        }
+        document.getElementById('investment-modal').close();
+        loadInvestments();
+    } catch(err) {
+        notify(err.message || 'Failed to save investment', 'error');
+    }
+}
+
+async function deleteInvestment(id) {
+    if (confirm('Delete this investment?')) {
+        try {
+            await api.del(`/api/v1/investments/${id}`);
+            notify('Investment deleted', 'success');
+            loadInvestments();
+        } catch(err) {
+            notify(err.message || 'Failed to delete investment', 'error');
+        }
+    }
+}
+</script>
+{% endblock %}
