@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 from sqlalchemy.orm import Session
 from sqlalchemy import func, extract, desc
+from app.config import settings
 from app.models.transaction import Transaction
 from app.models.category import Category
 from app.models.budget import Budget
@@ -297,15 +298,12 @@ def execute_tool(tool_name: str, tool_input: dict, db: Session):
         ])
 
     elif tool_name == "get_investments":
-        from app.models.investment import Investment
-        query = db.query(Investment)
-        if tool_input.get("type"):
-            query = query.filter(Investment.investment_type == tool_input["type"])
-        investments = query.order_by(Investment.created_at.desc()).all()
-        # Per-currency totals for convenience
+        from app.services import investment_service
+        investments = investment_service.list_investments(db, type=tool_input.get("type"))
+        # Per-currency totals for convenience (matches the requested type filter, if any)
         totals: dict = {}
         for inv in investments:
-            cur = inv.currency or "USD"
+            cur = inv.currency or settings.BASE_CURRENCY
             totals[cur] = round(totals.get(cur, 0.0) + float(inv.current_value or 0), 2)
         return _serialize({
             "investments": [
@@ -313,8 +311,10 @@ def execute_tool(tool_name: str, tool_input: dict, db: Session):
                     "name": inv.name,
                     "investment_type": inv.investment_type or "Other",
                     "current_value": inv.current_value,
-                    "currency": inv.currency or "USD",
+                    "currency": inv.currency or settings.BASE_CURRENCY,
                     "institution": inv.institution,
+                    "icon": inv.icon or "\U0001F4C8",
+                    "notes": inv.notes,
                 }
                 for inv in investments
             ],

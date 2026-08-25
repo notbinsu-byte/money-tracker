@@ -127,3 +127,61 @@ test('delete an investment removes its card', async ({ page }) => {
   await expect(page.locator('.investment-card')).toHaveCount(1);
   await expect(page.locator('.investment-card', { hasText: 'BPI Save Up' })).toHaveCount(0);
 });
+
+// API-level coverage for behavior not exercised through the UI above.
+test.describe('investments API', () => {
+  let createdId;
+
+  test.afterEach(async ({ request }) => {
+    if (createdId) {
+      await request.delete(`/api/v1/investments/${createdId}`);
+      createdId = undefined;
+    }
+  });
+
+  test('rejects an invalid investment_type with 400', async ({ request }) => {
+    const resp = await request.post('/api/v1/investments', {
+      data: { name: 'Bad Type', investment_type: 'NotARealType', current_value: 10 },
+    });
+    expect(resp.status()).toBe(400);
+    const body = await resp.json();
+    expect(body.detail).toContain('Invalid investment type');
+  });
+
+  test('omitting currency falls back to the base currency', async ({ request }) => {
+    const resp = await request.post('/api/v1/investments', {
+      data: { name: 'No Currency Given', investment_type: 'Other', current_value: 10 },
+    });
+    expect(resp.status()).toBe(201);
+    const body = await resp.json();
+    createdId = body.id;
+    expect(body.currency).toBe('PHP');
+  });
+
+  test('filters the list by currency', async ({ request }) => {
+    const created = await request.post('/api/v1/investments', {
+      data: { name: 'USD Filter Test', investment_type: 'Stocks', current_value: 500, currency: 'USD' },
+    });
+    createdId = (await created.json()).id;
+
+    const usdOnly = await request.get('/api/v1/investments', { params: { currency: 'USD' } });
+    expect(usdOnly.status()).toBe(200);
+    const usdItems = await usdOnly.json();
+    expect(usdItems.every(i => i.currency === 'USD')).toBe(true);
+    expect(usdItems.some(i => i.name === 'USD Filter Test')).toBe(true);
+
+    const phpOnly = await request.get('/api/v1/investments', { params: { currency: 'PHP' } });
+    const phpItems = await phpOnly.json();
+    expect(phpItems.some(i => i.name === 'USD Filter Test')).toBe(false);
+  });
+
+  test('update on a missing investment returns 404', async ({ request }) => {
+    const resp = await request.put('/api/v1/investments/999999', { data: { name: 'Ghost' } });
+    expect(resp.status()).toBe(404);
+  });
+
+  test('delete on a missing investment returns 404', async ({ request }) => {
+    const resp = await request.delete('/api/v1/investments/999999');
+    expect(resp.status()).toBe(404);
+  });
+});

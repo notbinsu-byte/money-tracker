@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Union
 from decimal import Decimal
+from app.config import settings
 
 # Fixed set of investment types surfaced in the UI dropdown.
 ALLOWED_TYPES = [
@@ -18,7 +19,7 @@ class InvestmentBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     investment_type: str = Field(default="Other", max_length=40)
     current_value: Decimal = Field(..., gt=0)
-    currency: str = Field(default="USD", pattern="^[A-Z]{3}$")
+    currency: str = Field(default=settings.BASE_CURRENCY, pattern="^[A-Z]{3}$")
     institution: Union[str, None] = Field(None, max_length=100)
     icon: str = Field(default="📈", max_length=50)
     color: str = Field(default="#8862f0", pattern="^#[0-9a-fA-F]{6}$")
