@@ -40,6 +40,10 @@ async def import_export_page(request: Request):
 async def savings_goals_page(request: Request):
     return templates.TemplateResponse("savings_goals.html", {"request": request})
 
+@router.get("/investments")
+async def investments_page(request: Request):
+    return templates.TemplateResponse("investments.html", {"request": request})
+
 @router.get("/ai-chat")
 async def ai_chat_page(request: Request):
     return templates.TemplateResponse("ai_chat.html", {"request": request})

@@ -43,6 +43,40 @@
         <button id="import-btn" onclick="importCSV()">Import</button>
     </div>
 </article>
+
+<h2 style="margin-top:2rem;">💼 Investments</h2>
+
+<div class="grid">
+    <article>
+        <header>Export Investments</header>
+        <p>Download all your investment holdings as a CSV file.</p>
+        <button onclick="exportInvestmentsCSV()">Download CSV</button>
+    </article>
+    <article>
+        <header>Download Template</header>
+        <p>Get a blank CSV template for importing investments.</p>
+        <button class="secondary" onclick="downloadInvestmentTemplate()">Download Template</button>
+    </article>
+</div>
+
+<article>
+    <header>Import Investments</header>
+    <p>Upload a CSV file to import investments. Columns: name, investment_type, current_value, currency, institution, notes.</p>
+    <div id="inv-drop-zone" style="border:2px dashed var(--muted-border-color);border-radius:8px;padding:2rem;text-align:center;cursor:pointer;margin-bottom:1rem;"
+         ondragover="event.preventDefault();this.style.borderColor='var(--primary)'"
+         ondragleave="this.style.borderColor='var(--muted-border-color)'"
+         ondrop="handleInvDrop(event)">
+        <p>Drag & drop a CSV file here, or click to browse</p>
+        <input type="file" id="inv-csv-file" accept=".csv" style="display:none" onchange="previewInvFile()">
+        <button class="outline" onclick="document.getElementById('inv-csv-file').click()">Choose File</button>
+    </div>
+    <div id="inv-import-preview" style="display:none;">
+        <h4>Preview</h4>
+        <div id="inv-preview-content"></div>
+        <div id="inv-import-errors" style="display:none;color:var(--del-color);margin:1rem 0;"></div>
+        <button id="inv-import-btn" onclick="importInvestmentsCSV()">Import</button>
+    </div>
+</article>
 {% endblock %}
 
 {% block scripts %}
@@ -155,6 +189,92 @@ async function importCSV() {
             notify(`Successfully imported ${result.imported} transaction(s)`, 'success');
             document.getElementById('import-preview').style.display = 'none';
             document.getElementById('csv-file').value = '';
+        }
+    } catch(e) {
+        notify('Import failed', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+    }
+}
+
+// ---------- Investments ----------
+function exportInvestmentsCSV() {
+    window.location.href = '/api/v1/csv/investments/export';
+}
+
+function downloadInvestmentTemplate() {
+    window.location.href = '/api/v1/csv/investments/template';
+}
+
+function handleInvDrop(e) {
+    e.preventDefault();
+    e.currentTarget.style.borderColor = 'var(--muted-border-color)';
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.csv')) {
+        document.getElementById('inv-csv-file').files = e.dataTransfer.files;
+        previewInvFile();
+    } else {
+        notify('Please drop a CSV file', 'error');
+    }
+}
+
+async function previewInvFile() {
+    const file = document.getElementById('inv-csv-file').files[0];
+    if (!file) return;
+    const text = await file.text();
+    const lines = text.trim().split('\n');
+    const preview = document.getElementById('inv-preview-content');
+
+    if (lines.length <= 1) {
+        preview.innerHTML = '<p>File appears empty</p>';
+        return;
+    }
+
+    const headers = parseCSVRow(lines[0]);
+    let html = `<p>${lines.length - 1} row(s) found</p>`;
+    html += '<figure><table><thead><tr>';
+    headers.forEach(h => { html += `<th>${escapeHtml(h)}</th>`; });
+    html += '</tr></thead><tbody>';
+    for (let i = 1; i < Math.min(lines.length, 6); i++) {
+        html += '<tr>';
+        parseCSVRow(lines[i]).forEach(cell => { html += `<td>${escapeHtml(cell)}</td>`; });
+        html += '</tr>';
+    }
+    if (lines.length > 6) html += `<tr><td colspan="${headers.length}" style="text-align:center;">... and ${lines.length - 6} more rows</td></tr>`;
+    html += '</tbody></table></figure>';
+    preview.innerHTML = html;
+    document.getElementById('inv-import-preview').style.display = 'block';
+}
+
+async function importInvestmentsCSV() {
+    const file = document.getElementById('inv-csv-file').files[0];
+    if (!file) return;
+    const btn = document.getElementById('inv-import-btn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    document.getElementById('inv-import-errors').style.display = 'none';
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const resp = await fetch('/api/v1/csv/investments/import', { method: 'POST', body: formData });
+        const result = await resp.json().catch(() => null);
+        if (result && result.errors) {
+            const errDiv = document.getElementById('inv-import-errors');
+            errDiv.style.display = 'block';
+            errDiv.innerHTML = '<strong>Errors found:</strong><ul>' + result.errors.map(e => `<li>${escapeHtml(e)}</li>`).join('') + '</ul>';
+            return;
+        }
+        if (!resp.ok) {
+            notify((result && result.detail) || 'Import failed', 'error');
+            return;
+        }
+        if (result && result.success) {
+            notify(`Successfully imported ${result.imported} investment(s)`, 'success');
+            document.getElementById('inv-import-preview').style.display = 'none';
+            document.getElementById('inv-csv-file').value = '';
         }
     } catch(e) {
         notify('Import failed', 'error');

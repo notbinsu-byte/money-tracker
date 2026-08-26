@@ -21,3 +21,10 @@ build/
 *.swp
 *.swo
 .claude/
+
+# Node / Playwright test scaffolding
+node_modules/
+package-lock.json
+test-results/
+playwright-report/
+tests/screenshots/
