@@ -39,7 +39,7 @@ def export_transactions(db: Session, type: str | None = None) -> str:
             "date": t.date.isoformat(),
             "type": t.type,
             "amount": str(t.amount),
-            "currency": t.currency or "USD",
+            "currency": t.currency or settings.BASE_CURRENCY,
             "description": _sanitize_csv_field(t.description),
             "category": _sanitize_csv_field(t.category.name if t.category else ""),
             "notes": _sanitize_csv_field(t.notes or ""),
@@ -55,7 +55,7 @@ def get_csv_template() -> str:
         "date": "2024-01-15",
         "type": "expense",
         "amount": "29.99",
-        "currency": "USD",
+        "currency": settings.BASE_CURRENCY,
         "description": "Example transaction",
         "category": "Food & Dining",
         "notes": "Optional notes",
@@ -114,7 +114,7 @@ def import_transactions(db: Session, rows: list[dict]) -> int:
             raise ValueError("No categories exist in database. Please seed categories first.")
 
         amount = Decimal(row["amount"].strip())
-        currency = row.get("currency", "USD").strip() or "USD"
+        currency = row.get("currency", settings.BASE_CURRENCY).strip() or settings.BASE_CURRENCY
         base = settings.BASE_CURRENCY
         if currency != base:
             rate = get_cached_rate(db, base, currency)
@@ -159,7 +159,7 @@ def export_investments(db: Session) -> str:
             "name": _sanitize_csv_field(inv.name),
             "investment_type": _sanitize_csv_field(inv.investment_type or "Other"),
             "current_value": str(inv.current_value),
-            "currency": inv.currency or "USD",
+            "currency": inv.currency or settings.BASE_CURRENCY,
             "institution": _sanitize_csv_field(inv.institution or ""),
             "notes": _sanitize_csv_field(inv.notes or ""),
         })
@@ -175,7 +175,7 @@ def get_investment_csv_template() -> str:
         "name": "Vanguard 500 Index",
         "investment_type": "Mutual Funds",
         "current_value": "12000.50",
-        "currency": "USD",
+        "currency": settings.BASE_CURRENCY,
         "institution": "Vanguard",
         "notes": "Optional notes",
     })
@@ -206,9 +206,9 @@ def parse_investments_csv(content: str) -> tuple[list[dict], list[str]]:
                     line_errors.append(f"Row {i}: current_value must be positive")
             except InvalidOperation:
                 line_errors.append(f"Row {i}: invalid current_value")
-        currency = row.get("currency", "USD").strip().upper() or "USD"
+        currency = row.get("currency", settings.BASE_CURRENCY).strip().upper() or settings.BASE_CURRENCY
         if len(currency) != 3 or not currency.isalpha():
-            line_errors.append(f"Row {i}: currency must be a 3-letter code (e.g. USD)")
+            line_errors.append(f"Row {i}: currency must be a 3-letter code (e.g. {settings.BASE_CURRENCY})")
 
         if line_errors:
             errors.extend(line_errors)
@@ -226,7 +226,7 @@ def import_investments(db: Session, rows: list[dict]) -> int:
             name=row["name"].strip(),
             investment_type=inv_type,
             current_value=Decimal(row["current_value"].strip()),
-            currency=(row.get("currency", "USD").strip().upper() or "USD"),
+            currency=(row.get("currency", settings.BASE_CURRENCY).strip().upper() or settings.BASE_CURRENCY),
             institution=row.get("institution", "").strip() or None,
             notes=row.get("notes", "").strip() or None,
         )

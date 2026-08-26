@@ -108,6 +108,7 @@ let currentSort = 'date';
 let currentOrder = 'desc';
 let currentPage = 1;
 let allCategories = [];
+let baseCurrency = 'PHP';
 const debouncedSearch = debounce(() => { currentPage = 1; loadTransactions(); }, 300);
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -139,6 +140,7 @@ function loadCategoryOptions() {
 async function loadCurrencies() {
     try {
         const data = await api.get('/api/v1/currencies');
+        baseCurrency = data.base || baseCurrency;
         const select = document.getElementById('tx-currency');
         select.innerHTML = '';
         data.currencies.forEach(c => {
@@ -149,7 +151,7 @@ async function loadCurrencies() {
             select.appendChild(opt);
         });
     } catch(e) {
-        document.getElementById('tx-currency').innerHTML = '<option value="USD">USD</option>';
+        document.getElementById('tx-currency').innerHTML = `<option value="${baseCurrency}">${baseCurrency}</option>`;
     }
 }
 
@@ -308,6 +310,7 @@ function openAddModal() {
     document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
     document.getElementById('tx-description').value = '';
     document.getElementById('tx-notes').value = '';
+    document.getElementById('tx-currency').value = baseCurrency;
     loadCategoryOptions();
     document.getElementById('transaction-modal').showModal();
 }

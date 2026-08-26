@@ -2,11 +2,12 @@ from pydantic import BaseModel, Field, model_validator
 from typing import Any, Union
 import datetime as dt
 from decimal import Decimal
+from app.config import settings
 
 class TransactionBase(BaseModel):
     type: str = Field(..., pattern="^(expense|income)$")
     amount: Decimal = Field(..., gt=0)
-    currency: str = Field(default="USD", max_length=3, pattern="^[A-Z]{3}$")
+    currency: str = Field(default=settings.BASE_CURRENCY, max_length=3, pattern="^[A-Z]{3}$")
     description: str = Field(..., max_length=500)
     date: dt.date
     category_id: int

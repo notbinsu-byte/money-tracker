@@ -73,7 +73,7 @@ function tooltipConfig() {
     };
 }
 
-function renderPieChart(canvasId, data, currency = 'USD') {
+function renderPieChart(canvasId, data, currency = 'PHP') {
     const ctx = document.getElementById(canvasId);
     if (!ctx) return null;
     const c = chartTokens();
@@ -110,7 +110,7 @@ function renderPieChart(canvasId, data, currency = 'USD') {
     });
 }
 
-function renderBarChart(canvasId, monthlyData, currency = 'USD') {
+function renderBarChart(canvasId, monthlyData, currency = 'PHP') {
     const ctx = document.getElementById(canvasId);
     if (!ctx) return null;
     const c = chartTokens();
@@ -164,7 +164,7 @@ function renderBarChart(canvasId, monthlyData, currency = 'USD') {
     });
 }
 
-function renderLineChart(canvasId, monthlyData, currency = 'USD') {
+function renderLineChart(canvasId, monthlyData, currency = 'PHP') {
     const ctx = document.getElementById(canvasId);
     if (!ctx) return null;
     const c = chartTokens();
@@ -212,7 +212,7 @@ function renderLineChart(canvasId, monthlyData, currency = 'USD') {
     });
 }
 
-function renderTrendChart(canvasId, data, currency = 'USD') {
+function renderTrendChart(canvasId, data, currency = 'PHP') {
     const ctx = document.getElementById(canvasId);
     if (!ctx) return null;
     const c = chartTokens();

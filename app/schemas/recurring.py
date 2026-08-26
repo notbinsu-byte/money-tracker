@@ -2,11 +2,12 @@ from pydantic import BaseModel, Field
 from typing import Union
 from datetime import date
 from decimal import Decimal
+from app.config import settings
 
 class RecurringBase(BaseModel):
     type: str = Field(..., pattern="^(expense|income)$")
     amount: Decimal = Field(..., gt=0)
-    currency: str = Field(default="USD", max_length=3, pattern="^[A-Z]{3}$")
+    currency: str = Field(default=settings.BASE_CURRENCY, max_length=3, pattern="^[A-Z]{3}$")
     description: str = Field(..., max_length=500)
     category_id: int
     frequency: str = Field(..., pattern="^(daily|weekly|monthly|yearly)$")

@@ -76,7 +76,7 @@ Copy `.env.example` to `.env` and customize:
 
 ```
 DATABASE_URL=sqlite:///./money_tracker.db
-BASE_CURRENCY=USD
+BASE_CURRENCY=PHP
 
 # AI Chat - Option 1: Standard Anthropic API key
 ANTHROPIC_API_KEY=sk-ant-...

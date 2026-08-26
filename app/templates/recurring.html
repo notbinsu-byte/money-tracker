@@ -98,7 +98,7 @@ async function loadRecCurrencies() {
             select.appendChild(opt);
         });
     } catch(e) {
-        document.getElementById('rec-currency').innerHTML = '<option value="USD">USD</option>';
+        document.getElementById('rec-currency').innerHTML = '<option value="PHP">PHP</option>';
     }
 }
 
@@ -148,7 +148,7 @@ function openAddRecurring() {
     document.getElementById('rec-type').value = 'expense';
     document.getElementById('rec-frequency').value = 'monthly';
     document.getElementById('rec-amount').value = '';
-    document.getElementById('rec-currency').value = 'USD';
+    document.getElementById('rec-currency').value = 'PHP';
     document.getElementById('rec-description').value = '';
     document.getElementById('rec-start').value = new Date().toISOString().split('T')[0];
     document.getElementById('rec-end').value = '';
