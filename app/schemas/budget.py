@@ -1,11 +1,12 @@
 from pydantic import BaseModel, Field
 from typing import Union
 from decimal import Decimal
+from app.config import settings
 
 class BudgetBase(BaseModel):
     category_id: int
     amount: Decimal = Field(..., gt=0)
-    currency: str = Field(default="USD", pattern="^[A-Z]{3}$")
+    currency: str = Field(default=settings.BASE_CURRENCY, pattern="^[A-Z]{3}$")
     period: str = Field(..., pattern="^(monthly|yearly)$")
     year: int
     month: Union[int, None] = Field(None, ge=1, le=12)

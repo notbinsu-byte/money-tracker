@@ -72,13 +72,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             el.innerHTML = `
                 <div class="hero-net">
                     <div class="hero-net-label">Net savings · ${periodLabel}</div>
-                    <div class="hero-net-value">$0.00</div>
+                    <div class="hero-net-value">${formatCurrency(0, 'PHP')}</div>
                     <div class="hero-net-meta">No transactions yet for this period.</div>
                 </div>`;
             return;
         }
         if (!heroCurrency || !currencies.includes(heroCurrency)) {
-            heroCurrency = currencies.includes('USD') ? 'USD' : currencies[0];
+            heroCurrency = currencies.includes('PHP') ? 'PHP' : currencies[0];
         }
         const t = totals[heroCurrency];
         const net = parseFloat(t.net) || 0;
@@ -198,7 +198,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderHero(summary.totals);
         renderSummaryCards(summary.totals);
         const currencies = Object.keys(summary.totals);
-        const defaultCurrency = currencies.includes('USD') ? 'USD' : (currencies[0] || 'USD');
+        const defaultCurrency = currencies.includes('PHP') ? 'PHP' : (currencies[0] || 'PHP');
         if (currencies.length > 0) {
             const pieSelect = populateCurrencySelect('pie-currency-select', currencies, defaultCurrency);
             pieSelect.addEventListener('change', () => renderPieForCurrency(pieSelect.value));
@@ -217,7 +217,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const trendCurrencies = new Set();
         trend.forEach(d => { if (d.currencies) Object.keys(d.currencies).forEach(c => trendCurrencies.add(c)); });
         const trendCurrArr = Array.from(trendCurrencies).sort();
-        const defaultTrendCur = trendCurrArr.includes('USD') ? 'USD' : (trendCurrArr[0] || 'USD');
+        const defaultTrendCur = trendCurrArr.includes('PHP') ? 'PHP' : (trendCurrArr[0] || 'PHP');
         if (trendCurrArr.length > 0) {
             const trendSelect = populateCurrencySelect('trend-currency-select', trendCurrArr, defaultTrendCur);
             trendSelect.addEventListener('change', () => renderTrendForCurrency(trendSelect.value));

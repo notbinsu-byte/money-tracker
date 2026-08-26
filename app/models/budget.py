@@ -1,4 +1,5 @@
 from sqlalchemy import Column, Integer, Numeric, String, ForeignKey, UniqueConstraint
+from app.config import settings
 from app.database import Base
 from sqlalchemy.orm import relationship
 
@@ -8,7 +9,7 @@ class Budget(Base):
     id = Column(Integer, primary_key=True, index=True)
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=False)
     amount = Column(Numeric(12, 2), nullable=False)
-    currency = Column(String(3), default="USD")
+    currency = Column(String(3), default=lambda: settings.BASE_CURRENCY)
     period = Column(String(10), nullable=False)  # "monthly" or "yearly"
     year = Column(Integer, nullable=False)
     month = Column(Integer, nullable=True)  # null for yearly

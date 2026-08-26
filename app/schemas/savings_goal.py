@@ -2,12 +2,13 @@ from pydantic import BaseModel, Field
 from typing import Union
 from decimal import Decimal
 from datetime import date
+from app.config import settings
 
 
 class SavingsGoalBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     target_amount: Decimal = Field(..., gt=0)
-    currency: str = Field(default="USD", pattern="^[A-Z]{3}$")
+    currency: str = Field(default=settings.BASE_CURRENCY, pattern="^[A-Z]{3}$")
     deadline: Union[date, None] = None
     icon: str = Field(default="🎯", max_length=50)
     color: str = Field(default="#2ecc71", pattern="^#[0-9a-fA-F]{6}$")

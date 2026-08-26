@@ -195,7 +195,8 @@ async function loadReports() {
 
         // Determine which currency to chart
         const chartCurrency = selectedCurrency
-            || (yearlyTotalsCurrencies.length > 0 ? yearlyTotalsCurrencies[0] : 'USD');
+            || (yearlyTotalsCurrencies.includes('PHP') ? 'PHP'
+                : (yearlyTotalsCurrencies.length > 0 ? yearlyTotalsCurrencies[0] : 'PHP'));
 
         // Extract single-currency monthly arrays from the new format
         // yearly.monthly_data: [{month, currencies: {"USD": {income, expense, net}, ...}}, ...]
@@ -234,7 +235,7 @@ async function loadReports() {
         const invCurrencies = Object.keys(invSummary);
         const invCurrency = selectedCurrency && invSummary[selectedCurrency]
             ? selectedCurrency
-            : (invCurrencies.includes('USD') ? 'USD' : invCurrencies[0]);
+            : (invCurrencies.includes('PHP') ? 'PHP' : invCurrencies[0]);
         const canvas = document.getElementById('report-investments');
         const noData = document.getElementById('report-investments-no-data');
         if (reportCharts.investments) { reportCharts.investments.destroy(); reportCharts.investments = null; }

@@ -64,8 +64,8 @@
                 <label>
                     Currency
                     <select id="investment-currency">
-                        <option value="USD">USD</option>
                         <option value="PHP">PHP</option>
+                        <option value="USD">USD</option>
                     </select>
                 </label>
             </div>
@@ -205,7 +205,7 @@ function openAddInvestment() {
     document.getElementById('investment-type').value = 'High Yield Savings';
     document.getElementById('investment-institution').value = '';
     document.getElementById('investment-value').value = '';
-    document.getElementById('investment-currency').value = 'USD';
+    document.getElementById('investment-currency').value = 'PHP';
     document.getElementById('investment-notes').value = '';
     applyTypeDefaults();
     document.getElementById('investment-modal').showModal();

@@ -1,6 +1,6 @@
 // Formatting utilities
 
-function formatCurrency(amount, currency = 'USD') {
+function formatCurrency(amount, currency = 'PHP') {
     const num = parseFloat(amount) || 0;
     try {
         return new Intl.NumberFormat('en-US', {
